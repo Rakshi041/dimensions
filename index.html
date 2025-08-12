@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Measure Item Dimensions</title>
+  <style>
+    video, canvas {
+      border: 1px solid #333;
+      width: 640px;
+      height: 480px;
+    }
+    #controls {
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<h2>Estimate Object Size Using Reference</h2>
+<video id="video" autoplay></video>
+<canvas id="canvas"></canvas>
+
+<div id="controls">
+  <button onclick="capture()">Capture</button>
+  <p>Draw a box for reference and another for the item. Reference width (e.g. credit card): <input id="refWidth" type="number" value="8.56"> cm</p>
+  <p id="output"></p>
+</div>
+
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let stream = null;
+
+navigator.mediaDevices.getUserMedia({
+  video: { facingMode: { exact: "environment" } }  // Use rear camera
+})
+.then(stream => {
+  video.srcObject = stream;
+})
+.catch(err => {
+  // fallback to front camera if rear is not available
+  navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => {
+      video.srcObject = stream;
+    });
+});
+
+
+function capture() {
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  canvas.onclick = handleClick;
+  alert("Click two corners of the reference object, then two corners of the item.");
+}
+
+let clicks = [];
+function handleClick(e) {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  clicks.push({x, y});
+  ctx.fillStyle = "red";
+  ctx.fillRect(x - 2, y - 2, 4, 4);
+
+  if (clicks.length === 4) {
+    // Draw rectangles
+    ctx.strokeStyle = "green";
+    drawBox(clicks[0], clicks[1]);
+    ctx.strokeStyle = "blue";
+    drawBox(clicks[2], clicks[3]);
+
+    // Calculate distances
+    const refBox = getBoxSize(clicks[0], clicks[1]);
+    const itemBox = getBoxSize(clicks[2], clicks[3]);
+    const refWidthCm = parseFloat(document.getElementById('refWidth').value);
+    const pxPerCm = refBox.width / refWidthCm;
+
+    const itemWidthCm = (itemBox.width / pxPerCm).toFixed(2);
+    const itemHeightCm = (itemBox.height / pxPerCm).toFixed(2);
+
+    document.getElementById('output').innerText = 
+      `Item Dimensions: ${itemWidthCm} cm (W) × ${itemHeightCm} cm (H)`;
+
+    clicks = [];
+  }
+}
+
+function drawBox(p1, p2) {
+  ctx.beginPath();
+  ctx.rect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
+  ctx.stroke();
+}
+
+function getBoxSize(p1, p2) {
+  return {
+    width: Math.abs(p2.x - p1.x),
+    height: Math.abs(p2.y - p1.y)
+  };
+}
+</script>
+
+</body>
+</html>
